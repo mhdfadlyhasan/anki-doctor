@@ -6,9 +6,13 @@
 via a local Ollama model and finds/fills empty fields via AnkiConnect and a read-only
 SQLite scan of the collection. See `docs/DESIGN.md` for architecture.
 
-- Run: `python3 -m ankidoctor <command>`
+- Run: `python3 -m ankidoctor <command>` (including `web` for the card creator)
 - Build/install: `pip install -e .`
-- No test suite yet (prefer stdlib `unittest` if adding one).
+- Tests: `python3 -m unittest discover -s tests -v` (stdlib `unittest`)
+- Web card creator (`web/`, Vite + React + TS):
+  - Build: `cd web && npm install && npm run build` (then `python3 -m ankidoctor web`)
+  - Dev: `cd web && npm run dev`
+  - Checks: `cd web && npm run typecheck && npm test && npm run build`
 
 ## Engineering workflow
 

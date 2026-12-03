@@ -2,7 +2,7 @@ import argparse
 import os
 import sys
 
-from . import anki, ollama, prompt
+from . import anki, ollama, prompt, web
 
 DEFAULT_MODEL = "llama3.2:3b"
 DEFAULT_NOTE_TYPE = "jp.takoboto+"
@@ -82,6 +82,10 @@ def cmd_check(args):
         print("\nDone.")
 
 
+def cmd_web(args):
+    web.serve(port=args.port, open_browser=not args.no_browser)
+
+
 def _build_parser():
     parser = argparse.ArgumentParser(
         prog="anki-doctor",
@@ -107,6 +111,15 @@ def _build_parser():
     check.add_argument("--suggest", action="store_true", help="AI proposes fills")
     check.add_argument("--apply", action="store_true", help="write suggestions into Anki")
     check.set_defaults(func=cmd_check)
+
+    web_cmd = sub.add_parser(
+        "web", help="serve the local card-creator page (build web/ first)"
+    )
+    web_cmd.add_argument("--port", type=int, default=web.DEFAULT_PORT)
+    web_cmd.add_argument(
+        "--no-browser", action="store_true", help="do not open a browser window"
+    )
+    web_cmd.set_defaults(func=cmd_web)
 
     return parser
 
