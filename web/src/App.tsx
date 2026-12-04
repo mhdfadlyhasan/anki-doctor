@@ -3,7 +3,7 @@ import { CardEditor } from './components/CardEditor';
 import { CardQueue } from './components/CardQueue';
 import { DeckTabs } from './components/DeckTabs';
 import { useDeckLibrary } from './hooks/useDeckLibrary';
-import { buildApkg, deckFileName, downloadBlob, parseTags } from './lib/anki';
+import { buildApkg, deckFileName, parseTags, shareOrDownloadApkg } from './lib/anki';
 import { DEFAULT_DECK, emptyCard, type CardDraft } from './types';
 
 type ToastKind = 'info' | 'error';
@@ -117,8 +117,16 @@ export default function App() {
     setExporting(true);
     try {
       const blob = await buildApkg(cards, deck, parseTags(activeDeck.tags));
-      downloadBlob(blob, deckFileName(deck));
-      notify(`Exported ${cards.length} card${cards.length === 1 ? '' : 's'}. Open the .apkg in Anki.`);
+      const delivery = await shareOrDownloadApkg(blob, deckFileName(deck));
+      if (delivery === 'cancelled') {
+        notify('Export cancelled.');
+      } else if (delivery === 'shared') {
+        notify('Deck shared. On Android, save it to Downloads before opening in AnkiDroid.');
+      } else {
+        notify(
+          `Exported ${cards.length} card${cards.length === 1 ? '' : 's'}. If Android shows a UTF-8 error, open it from Downloads instead of the chat app.`
+        );
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';
       notify(`Export failed — ${message}`, 'error');

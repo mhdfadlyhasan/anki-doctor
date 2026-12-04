@@ -282,7 +282,9 @@ wraps it in `<img>`.
 
 The Python server relays Tatoeba requests same-origin. `npm run dev` mirrors that with
 a Vite proxy. Requires a one-time `cd web && npm install && npm run build`; the command
-prints that instruction if `web/dist` is missing.
+prints that instruction if `web/dist` is missing. On mobile, export uses the Web Share
+API with a `File` typed `application/apkg` (falling back to a download); the UI warns
+that AnkiDroid must import from Downloads, not directly from a chat app.
 
 ### `build [WORDS...] [--words-file F] [--csv F] [--out out/<name>.apkg] [--level n5|n4]`
 
@@ -347,6 +349,7 @@ Assemble one `.apkg` containing **many** notes:
 | Sentence translation fails      | MyMemory/Google fallbacks; fields stay manually editable              |
 | DeepL key missing               | `/api/translate` returns 503; browser uses fallback providers         |
 | Dictionary load/lookup fails    | JLPT API fallback, then "no entry"; fields stay manually editable     |
+| Android opens `.apkg` from chat  | export as `application/apkg`, offer share sheet, and tell the user to save to Downloads/import via AnkiDroid (known AnkiDroid text/plain intent bug) |
 
 ## Tests
 

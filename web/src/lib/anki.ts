@@ -180,7 +180,8 @@ export async function buildApkg(
       }))
     );
 
-    return await apkg.save({ type: 'blob' });
+    const blob = await apkg.save({ type: 'blob' });
+    return new Blob([blob], { type: 'application/apkg' });
   } finally {
     apkg.close();
   }
@@ -210,4 +211,42 @@ export function downloadBlob(blob: Blob, filename: string): void {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export type ExportDelivery = 'shared' | 'downloaded' | 'cancelled';
+
+function isMobileDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return (
+    /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  );
+}
+
+export async function shareOrDownloadApkg(
+  blob: Blob,
+  filename: string
+): Promise<ExportDelivery> {
+  const file = new File([blob], filename, { type: 'application/apkg' });
+  const nav = navigator as Navigator & { canShare?: (data?: ShareData) => boolean };
+
+  if (
+    isMobileDevice() &&
+    typeof nav.share === 'function' &&
+    nav.canShare?.({ files: [file] })
+  ) {
+    try {
+      await nav.share({ files: [file], title: 'anki-doctor deck' });
+      return 'shared';
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        return 'cancelled';
+      }
+      downloadBlob(blob, filename);
+      return 'downloaded';
+    }
+  }
+
+  downloadBlob(blob, filename);
+  return 'downloaded';
 }

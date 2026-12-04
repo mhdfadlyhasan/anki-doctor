@@ -71,6 +71,18 @@ DEEPL_API_KEY=your-key python -m ankidoctor web
 For `npm run dev`, put `DEEPL_API_KEY=...` in `web/.env.local` or export it in the shell.
 Free DeepL keys (ending in `:fx`) use the free API endpoint automatically.
 
+### Android / AnkiDroid import
+
+If AnkiDroid shows `500: Failed to read … stream did not contain valid UTF-8`, the file
+was probably opened directly from WhatsApp/Telegram. Android hands AnkiDroid a
+`text/plain` intent, so it tries CSV import instead of the package importer. Save the
+`.apkg` to **Downloads** first, then open it from AnkiDroid (⋮ → Import) or a file
+manager. The package itself is valid; this is a known AnkiDroid bug
+([#21430](https://github.com/ankidroid/Anki-Android/issues/21430)), and a future
+AnkiDroid update may remove the workaround. On mobile, the export button uses the
+system share sheet with an `application/apkg` type, which helps some apps preserve the
+correct file type.
+
 For UI development, run `cd web && npm run dev` instead (its dev server proxies Tatoeba
 too). Fields map onto the `JLPT Vocabulary v2` note type. Dictionary data: JMDict
 (CC BY-SA).

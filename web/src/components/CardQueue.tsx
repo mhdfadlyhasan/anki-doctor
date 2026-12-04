@@ -151,11 +151,20 @@ export function CardQueue({
           <summary className="cursor-pointer select-none text-gray-600 hover:text-gray-800">
             Importing
           </summary>
-          <p className="mt-2 rounded-lg bg-gray-50 p-3">
-            In Anki, open <span className="font-medium">File → Import</span> and pick the
-            downloaded <span className="font-medium">.apkg</span>. Do not unzip it. Images and
-            audio are bundled inside the package.
-          </p>
+          <div className="mt-2 space-y-2">
+            <p className="rounded-lg bg-gray-50 p-3">
+              In Anki, open <span className="font-medium">File → Import</span> and pick the
+              downloaded <span className="font-medium">.apkg</span>. Do not unzip it. Images and
+              audio are bundled inside the package.
+            </p>
+            <p className="rounded-lg bg-amber-50 p-3 text-amber-800">
+              Android/AnkiDroid: opening the .apkg directly from WhatsApp or Telegram can fail
+              with <span className="font-medium">“stream did not contain valid UTF-8”</span>.
+              Save it to <span className="font-medium">Downloads</span> first, then import it
+              from AnkiDroid (⋮ → Import) or the Files app. This is a known AnkiDroid
+              share-intent bug, not a problem with the package.
+            </p>
+          </div>
         </details>
         <button
           type="button"
