@@ -87,6 +87,33 @@ For UI development, run `cd web && npm run dev` instead (its dev server proxies 
 too). Fields map onto the `JLPT Vocabulary v2` note type. Dictionary data: JMDict
 (CC BY-SA).
 
+### Deploy the web card creator on GitHub Pages
+
+The card creator is a static app, but Tatoeba does not send CORS headers and the DeepL
+key must stay server-side. Both are fronted by the small proxy in
+`workers/api-proxy.js` (Cloudflare Worker), so the page can run on Pages without the
+Python server.
+
+1. Deploy the worker and set its secret:
+
+   ```sh
+   cd workers
+   npx wrangler deploy api-proxy.js --name anki-doctor-api
+   npx wrangler secret put DEEPL_API_KEY   # optional; without it, MyMemory/Google fall back
+
+   # Optional: lock the proxy to your Pages origin.
+   npx wrangler secret put ALLOWED_ORIGIN   # e.g. https://<user>.github.io
+   ```
+
+2. In the repository, add an Actions variable `API_BASE` pointing at the worker origin
+   (e.g. `https://anki-doctor-api.<account>.workers.dev`).
+3. Enable **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+4. Push to `main`. `.github/workflows/deploy-web.yml` builds `web/` with
+   `VITE_API_BASE=$API_BASE` and publishes it at `https://<user>.github.io/anki-doctor/`.
+
+Unset `VITE_API_BASE` in a local build and everything falls back to same-origin
+`/api/...`, which `python -m ankidoctor web` and `npm run dev` already provide.
+
 ## Project layout
 
 ```

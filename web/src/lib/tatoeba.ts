@@ -1,3 +1,7 @@
+import { apiUrl } from './api';
+
+const MAX_RESULTS = 20;
+
 export interface TatoebaCandidate {
   id: number;
   text: string;
@@ -122,7 +126,7 @@ export function mergeCandidates(
 function searchUrl(term: string, hasAudio: boolean): string {
   const params = new URLSearchParams({ query: term, from: 'jpn' });
   if (hasAudio) params.set('has_audio', 'yes');
-  return `/api/tatoeba/search?${params.toString()}`;
+  return apiUrl(`/api/tatoeba/search?${params.toString()}`);
 }
 
 async function requestRaw(
@@ -142,25 +146,43 @@ export async function searchTatoeba(
   const term = query.trim();
   if (!term) return [];
 
-  // Prefer native-audio sentences; top up with the plain search when there
-  // are not enough. Both requests go through the local same-origin proxy.
+  // Pull both the native-audio search and the plain Japanese search, then show
+  // every result with audio-bearing sentences first. One failed request is
+  // tolerated as long as the other succeeds.
   let audio: TatoebaCandidate[] = [];
+  let audioError: unknown;
   try {
     audio = normalizeTatoeba(await requestRaw(term, true, signal));
   } catch (error) {
     if (signal?.aborted) throw error;
+    audioError = error;
   }
-  if (audio.length >= 6) return audio.slice(0, 12);
 
-  const plain = normalizeTatoeba(await requestRaw(term, false, signal));
-  return mergeCandidates(audio, plain).slice(0, 12);
+  let plain: TatoebaCandidate[] = [];
+  let plainError: unknown;
+  try {
+    plain = normalizeTatoeba(await requestRaw(term, false, signal));
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    plainError = error;
+  }
+
+  if (audioError && plainError) {
+    throw plainError instanceof Error ? plainError : new Error('Tatoeba search failed');
+  }
+
+  // Array#sort is stable, so audio results keep their relevance order and the
+  // non-audio results follow in theirs.
+  return mergeCandidates(audio, plain)
+    .sort((a, b) => Number(!a.audioId) - Number(!b.audioId))
+    .slice(0, MAX_RESULTS);
 }
 
 export async function fetchTatoebaAudio(
   audioId: number,
   signal?: AbortSignal
 ): Promise<Blob> {
-  const response = await fetch(`/api/tatoeba/audio/${audioId}`, { signal });
+  const response = await fetch(apiUrl(`/api/tatoeba/audio/${audioId}`), { signal });
   if (!response.ok) throw new Error(`Tatoeba audio failed (${response.status})`);
   const blob = await response.blob();
   if (blob.size === 0) throw new Error('Tatoeba returned empty audio');

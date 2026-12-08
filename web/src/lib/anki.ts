@@ -85,11 +85,17 @@ function audioField(media?: MediaAttachment): string {
   return media ? `[sound:${media.filename}]` : '';
 }
 
+function mediaReference(card: CardDraft): string {
+  if (!card.image) return '';
+  const filename = escapeHtml(card.image.filename);
+  return `<img src="${filename}" style="display:none" alt="">`;
+}
+
 export function buildFields(card: CardDraft): Record<FieldName, string> {
   return {
     Word: escapeHtml(card.word.trim()),
     Kana: escapeHtml(card.kana.trim()),
-    Romaji: '',
+    Romaji: mediaReference(card),
     Meaning: withLineBreaks(card.meaning.trim()),
     Image: imageField(card),
     WordAudio: audioField(card.wordAudio),

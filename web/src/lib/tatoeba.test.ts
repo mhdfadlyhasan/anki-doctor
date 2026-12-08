@@ -106,21 +106,38 @@ describe('searchTatoeba', () => {
     expect(results.map((item) => item.id)).toEqual([1, 2, 3]);
   });
 
-  it('skips the plain search when enough audio results exist', async () => {
+  it('always merges the plain search and lists audio sentences first', async () => {
     const audioRaw = {
-      results: Array.from({ length: 6 }, (_, index) =>
-        sentence(index + 1, `文${index + 1}`, index + 20)
-      ),
+      results: [sentence(1, '一つ', 11), sentence(2, '二つ', 12)],
+    };
+    const plainRaw = {
+      results: [sentence(3, '三つ'), sentence(4, '四つ', 14), sentence(2, '二つ', 12)],
     };
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify(audioRaw), { status: 200 }));
+      .mockResolvedValueOnce(new Response(JSON.stringify(audioRaw), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(plainRaw), { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
 
-    const results = await searchTatoeba('文');
+    const results = await searchTatoeba('数');
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(results).toHaveLength(6);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(String(fetchMock.mock.calls[1][0])).not.toContain('has_audio');
+    expect(results.map((item) => item.id)).toEqual([1, 2, 4, 3]);
+  });
+
+  it('returns results when only one of the two searches succeeds', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('{}', { status: 500 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ results: [sentence(5, '五つ')] }), { status: 200 })
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const results = await searchTatoeba('数');
+
+    expect(results.map((item) => item.id)).toEqual([5]);
   });
 });
 

@@ -1,3 +1,5 @@
+import { apiUrl } from './api';
+
 const TIMEOUT_MS = 8000;
 const cache = new Map<string, string>();
 const inFlight = new Map<string, Promise<string>>();
@@ -16,7 +18,7 @@ async function requestJson(
 
 async function viaLocalProxy(text: string, signal: AbortSignal): Promise<string | null> {
   const data = await requestJson(
-    '/api/translate',
+    apiUrl('/api/translate'),
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

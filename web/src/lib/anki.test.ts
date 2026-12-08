@@ -72,8 +72,16 @@ describe('buildFields', () => {
       card({ image, wordAudio: audio, sentenceAudio: audio })
     );
     expect(fields.Image).toBe(image.filename);
+    expect(fields.Romaji).toBe(
+      `<img src="${image.filename}" style="display:none" alt="">`
+    );
     expect(fields.WordAudio).toBe(`[sound:${audio.filename}]`);
     expect(fields.SentenceAudio).toBe(`[sound:${audio.filename}]`);
+  });
+
+  it('does not add a hidden media reference for an external image URL', () => {
+    const fields = buildFields(card({ imageUrl: 'https://example.com/a.png' }));
+    expect(fields.Romaji).toBe('');
   });
 
   it('uses an external image URL only when no pasted image exists', () => {

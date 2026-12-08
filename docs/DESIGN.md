@@ -39,9 +39,10 @@ and decks are exported as `.apkg` import packages.
 - Modifying existing note types. In particular `jp.takoboto+` has no image/audio
   fields; the media pipeline therefore targets a separate media-capable note type
   rather than altering the user's schema.
-- A general cloud web app. Browser surfaces are local-only (`127.0.0.1`): the
-  **image review** page and the **card creator** (`web/`). Everything they do stays
-  on the user's machine; no server-side state or uploads.
+- A general cloud app. Browser surfaces default to local-only (`127.0.0.1`): the
+  **image review** page and the **card creator** (`web/`). The card creator can also be
+  published as a static GitHub Pages site; it keeps no server-side state or uploads,
+  and only uses an optional stateless proxy for Tatoeba/DeepL.
 
 ## Architecture
 
@@ -72,11 +73,12 @@ and decks are exported as `.apkg` import packages.
 
 The **card creator** is a separate static frontend (`web/`, Vite + React + TypeScript).
 It builds `.apkg` files entirely in the browser with `anki-apkg-export` + `sql.js`
-(WASM); the Python side only serves the built `web/dist` over stdlib `http.server` and
-proxies Tatoeba so the browser has no CORS issues. Decks live in `localStorage` and are
-saved explicitly. Images pasted into the form (clipboard screenshots, drag/drop, file
-upload) and Tatoeba native audio become media entries inside the package, so exports
-work offline after import.
+(WASM). Locally the Python side serves `web/dist` over stdlib `http.server` and proxies
+Tatoeba so the browser has no CORS issues; on GitHub Pages the optional Cloudflare
+Worker in `workers/api-proxy.js` provides the same routes, selected with
+`VITE_API_BASE`. Decks live in `localStorage` and are saved explicitly. Images pasted
+into the form (clipboard screenshots, drag/drop, file upload) and Tatoeba native audio
+become media entries inside the package, so exports work offline after import.
 
 ### Modules
 
@@ -120,13 +122,15 @@ Web card creator (separate frontend, not imported by the Python core):
   jlpt-decks prototype templates/CSS so imports merge with the installed note type.
   `web/src/lib/anki.ts` holds the model, field mapping, media collection, and export;
   `web/src/lib/tatoeba.ts` normalizes Tatoeba results (English translation, ruby HTML,
-  native audio), keeps untranslated Japanese sentences, and prefers audio sentences
-  before topping up from the plain search;
+  native audio), keeps untranslated Japanese sentences, and merges the audio and plain
+  Japanese searches with audio-bearing sentences listed first;
   `web/src/lib/dictionary.ts` auto-fills Kana + Meaning from a bundled JMDict common
   dictionary (`web/public/dict/jmdict-common.json`, ~22k entries) with deconjugation and
   a JLPT Vocab API fallback; `web/src/hooks/useDeckLibrary.ts` persists the deck library
-  and migrates the old single-deck `v1` state. Romaji is not collected in the web UI;
-  the model field is still exported (blank) so the note type stays compatible.
+  and migrates the old single-deck `v1` state. Romaji has no UI. When a bundled image is
+  present, the `Romaji` field carries a hidden `<img src="…">` reference: Anki's APKG
+  importer copies only media referenced from note fields, not from template
+  substitutions, so the visible `Image` filename alone would not import the file.
 
 ## Dependencies
 
@@ -282,7 +286,11 @@ wraps it in `<img>`.
 
 The Python server relays Tatoeba requests same-origin. `npm run dev` mirrors that with
 a Vite proxy. Requires a one-time `cd web && npm install && npm run build`; the command
-prints that instruction if `web/dist` is missing. On mobile, export uses the Web Share
+prints that instruction if `web/dist` is missing. For a static GitHub Pages deployment,
+`.github/workflows/deploy-web.yml` builds `web/` with `VITE_API_BASE` pointing at the
+`workers/api-proxy.js` Cloudflare Worker, which adds CORS for Tatoeba search/audio and
+keeps the DeepL key server-side; unset, all `web/src/lib/api.ts` URLs fall back to
+same-origin `/api/...`. On mobile, export uses the Web Share
 API with a `File` typed `application/apkg` (falling back to a download); the UI warns
 that AnkiDroid must import from Downloads, not directly from a chat app.
 
@@ -310,6 +318,11 @@ Assemble one `.apkg` containing **many** notes:
 | `SentenceEN`   | Tatoeba translation, else LLM                                       |
 | `SentenceAudio`| native Tatoeba audio if available, else Edge-TTS of the sentence    |
 | `Attribution`  | source credits (Tatoeba CC BY 2.0 FR / author, Wikimedia, Edge TTS) |
+
+Media files must be referenced by note-field HTML (`<img src="filename">`,
+`[sound:filename]`) for Anki's package importer to copy them; template substitutions
+alone are not enough. The web creator stores the filename in `Image` for the template
+and adds a hidden `<img>` reference in `Romaji` when the image is bundled.
 
 ## Prompting strategy
 
@@ -346,6 +359,7 @@ Assemble one `.apkg` containing **many** notes:
 | Image too large for localStorage| attachments capped at 10 MB; warning shown if storage write fails     |
 | Unsaved web deck                | explicit Save + amber "unsaved" state + `beforeunload` warning        |
 | Tatoeba search/audio fails      | picker shows a retry; sentence can still be typed manually            |
+| Pages build has no `API_BASE`   | `/api/...` calls 404; set the worker URL so Tatoeba/audio work        |
 | Sentence translation fails      | MyMemory/Google fallbacks; fields stay manually editable              |
 | DeepL key missing               | `/api/translate` returns 503; browser uses fallback providers         |
 | Dictionary load/lookup fails    | JLPT API fallback, then "no entry"; fields stay manually editable     |
@@ -367,7 +381,8 @@ Stdlib `unittest`, no network, extras guarded with `skipUnless`:
 - `web` (Python) — `dist_dir()` location, missing-build message, `web` subcommand args,
   Tatoeba search URL building, audio-id path validation.
 - `web/` (Vitest) — model id/field order, HTML escaping, image/audio field mapping
-  (attachment wins over URL), Romaji stays blank, tag parsing, deck filenames; Tatoeba
+  (attachment wins over URL), hidden Romaji media reference for bundled images, tag
+  parsing, deck filenames; Tatoeba
   normalization (including untranslated results), audio-first search with plain fallback,
   dedupe, attribution, source links; dictionary lookup by word/reading, deconjugation,
   JLPT API fallback, meaning formatting; translation provider order and fallbacks
